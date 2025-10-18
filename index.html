@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Список дел — простое офлайн‑приложение</title>
+  <meta name="color-scheme" content="light dark" />
+  <meta name="description" content="Минималистичное офлайн‑приложение для управления списком дел. Работает в одном HTML‑файле, данные сохраняются в браузере." />
+  <style>
+    :root {
+      --bg: #0f172a;            /* slate-900 */
+      --bg-soft: #111827;       /* gray-900 */
+      --card: #0b1220;          /* darker card */
+      --surface: #0b1220;
+      --border: #1f2937;        /* gray-800 */
+      --text: #e5e7eb;          /* gray-200 */
+      --text-dim: #a5b4fc;      /* indigo-200 */
+      --accent: #7c3aed;        /* violet-600 */
+      --accent-strong: #8b5cf6; /* violet-500 */
+      --accent-soft: rgba(124, 58, 237, 0.15);
+      --success: #22c55e;
+      --danger: #f43f5e;
+      --shadow: 0 10px 30px rgba(0,0,0,0.35), 0 2px 8px rgba(0,0,0,0.4);
+    }
+
+    .theme-light {
+      --bg: #f8fafc;            /* slate-50 */
+      --bg-soft: #f1f5f9;       /* slate-100 */
+      --card: #ffffff;          /* white */
+      --surface: #ffffff;
+      --border: #e5e7eb;        /* gray-200 */
+      --text: #0f172a;          /* slate-900 */
+      --text-dim: #475569;      /* slate-600 */
+      --accent: #7c3aed;        /* violet-600 */
+      --accent-strong: #6d28d9; /* violet-700 */
+      --accent-soft: rgba(124, 58, 237, 0.1);
+      --success: #16a34a;
+      --danger: #e11d48;
+      --shadow: 0 12px 24px rgba(16,24,40,0.08);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Helvetica Neue, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      color: var(--text);
+      background: radial-gradient(1200px 600px at 80% -10%, rgba(124,58,237,0.25), transparent 40%),
+                  radial-gradient(900px 500px at -10% 110%, rgba(37,99,235,0.25), transparent 45%),
+                  var(--bg);
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 760px;
+      padding: 24px;
+      margin: 40px auto;
+    }
+
+    .app-card {
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      backdrop-filter: saturate(140%) blur(8px);
+      -webkit-backdrop-filter: saturate(140%) blur(8px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      overflow: clip;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 20px 12px 20px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(124,58,237,0.10), rgba(124,58,237,0.00));
+    }
+
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      background: linear-gradient(145deg, var(--accent-strong), var(--accent));
+      color: white;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      box-shadow: 0 8px 18px rgba(124,58,237,0.35);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      margin: 2px 0 0 0;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--card);
+      cursor: pointer;
+      user-select: none;
+      gap: 8px;
+      line-height: 1;
+      font-size: 13px;
+    }
+
+    .theme-toggle input { display: none; }
+
+    .theme-toggle .thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 6px 14px rgba(124,58,237,0.4);
+    }
+
+    .theme-toggle span { color: var(--text-dim); }
+
+    .row {
+      display: grid;
+      gap: 12px;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .input-line {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+    }
+
+    .input {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .input input[type="text"] {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 16px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--accent);
+      background: linear-gradient(180deg, var(--accent-strong), var(--accent));
+      color: white;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 8px 16px rgba(124,58,237,0.35);
+      transition: transform 0.06s ease, filter 0.2s ease;
+    }
+
+    .btn:active { transform: translateY(1px); }
+
+    .btn.secondary {
+      background: transparent;
+      color: var(--text);
+      border-color: var(--border);
+      box-shadow: none;
+    }
+
+    .filters {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .filter-group {
+      display: inline-flex;
+      gap: 8px;
+      padding: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 12px;
+    }
+
+    .chip {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .chip.active { background: var(--accent-soft); color: var(--accent-strong); }
+
+    .stats { color: var(--text-dim); font-size: 13px; }
+
+    .list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      background: var(--surface);
+    }
+
+    .item {
+      display: grid;
+      grid-template-columns: 28px 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .item:last-child { border-bottom: none; }
+
+    .checkbox {
+      --size: 18px;
+      width: var(--size);
+      height: var(--size);
+      display: grid;
+      place-items: center;
+      border-radius: 6px;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      background: var(--card);
+    }
+
+    .checkbox[data-checked="true"] {
+      border-color: var(--accent);
+      background: var(--accent);
+      box-shadow: 0 6px 14px rgba(124,58,237,0.35);
+    }
+
+    .checkbox svg { width: 14px; height: 14px; color: white; opacity: 0; transition: opacity 0.15s ease; }
+    .checkbox[data-checked="true"] svg { opacity: 1; }
+
+    .content {
+      min-width: 0;
+      display: grid;
+      gap: 4px;
+    }
+
+    .text { overflow-wrap: anywhere; }
+    .text.completed { color: var(--text-dim); text-decoration: line-through; }
+
+    .meta { color: var(--text-dim); font-size: 12px; }
+
+    .actions { display: inline-flex; gap: 6px; }
+
+    .icon-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 10px;
+      cursor: pointer;
+    }
+
+    .icon-btn.danger { border-color: rgba(244,63,94,0.35); color: var(--danger); }
+
+    .empty {
+      padding: 36px 20px 44px 20px;
+      text-align: center;
+      color: var(--text-dim);
+    }
+
+    .edit-input {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 15px;
+      width: 100%;
+    }
+
+    @media (max-width: 520px) {
+      .input-line { grid-template-columns: 1fr; }
+      .actions { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="app-card" role="application" aria-label="Список дел">
+      <header class="header">
+        <div class="title">
+          <div class="logo" aria-hidden="true">✓</div>
+          <div>
+            <h1>Список дел</h1>
+            <p class="subtitle">Лёгкое офлайн‑приложение. Данные хранятся в вашем браузере.</p>
+          </div>
+        </div>
+        <div class="controls">
+          <label class="theme-toggle" id="themeToggle">
+            <span id="themeLabel">Тема</span>
+            <div class="thumb" aria-hidden="true"></div>
+          </label>
+        </div>
+      </header>
+
+      <div class="row">
+        <form class="input-line" id="addForm" autocomplete="off">
+          <div class="input">
+            <input id="newTask" name="task" type="text" placeholder="Добавьте задачу и нажмите Enter" aria-label="Новая задача" />
+          </div>
+          <button class="btn" type="submit">Добавить</button>
+        </form>
+      </div>
+
+      <div class="row">
+        <div class="filters">
+          <div class="filter-group" role="tablist" aria-label="Фильтр задач">
+            <button class="chip active" data-filter="all" role="tab" aria-selected="true">Все</button>
+            <button class="chip" data-filter="active" role="tab" aria-selected="false">Активные</button>
+            <button class="chip" data-filter="completed" role="tab" aria-selected="false">Выполненные</button>
+          </div>
+          <div class="right">
+            <button id="clearCompleted" class="btn secondary" type="button">Очистить выполненные</button>
+          </div>
+        </div>
+      </div>
+
+      <ul class="list" id="taskList" aria-live="polite" aria-label="Список задач"></ul>
+
+      <div class="row" style="border-bottom: 0;">
+        <div class="stats" id="stats">0 задач</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      const STORAGE_KEY = 'todo_tasks_v1';
+      const THEME_KEY = 'todo_theme_v1';
+
+      /** @type {Array<{id:string,text:string,completed:boolean,createdAt:number}>} */
+      let tasks = [];
+      /** @type {'all'|'active'|'completed'} */
+      let currentFilter = 'all';
+
+      const els = {
+        themeToggle: document.getElementById('themeToggle'),
+        themeLabel: document.getElementById('themeLabel'),
+        addForm: document.getElementById('addForm'),
+        newTask: document.getElementById('newTask'),
+        taskList: document.getElementById('taskList'),
+        stats: document.getElementById('stats'),
+        clearCompleted: document.getElementById('clearCompleted'),
+        filterChips: Array.from(document.querySelectorAll('.chip[data-filter]'))
+      };
+
+      // Theme handling
+      initTheme();
+      els.themeToggle.addEventListener('click', toggleTheme);
+
+      // Load tasks
+      tasks = loadTasks();
+
+      // Bind UI events
+      els.addForm.addEventListener('submit', onAddTask);
+      els.clearCompleted.addEventListener('click', onClearCompleted);
+      els.filterChips.forEach(chip => chip.addEventListener('click', onFilterClick));
+
+      // Initial render
+      render();
+
+      function initTheme() {
+        const saved = localStorage.getItem(THEME_KEY);
+        const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+        const useLight = saved ? (saved === 'light') : prefersLight;
+        document.body.classList.toggle('theme-light', useLight);
+        els.themeLabel.textContent = useLight ? 'Светлая' : 'Тёмная';
+      }
+
+      function toggleTheme() {
+        const isLight = document.body.classList.toggle('theme-light');
+        localStorage.setItem(THEME_KEY, isLight ? 'light' : 'dark');
+        els.themeLabel.textContent = isLight ? 'Светлая' : 'Тёмная';
+      }
+
+      function loadTasks() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed)) return [];
+          return parsed.filter(Boolean);
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function saveTasks() {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      }
+
+      function onAddTask(event) {
+        event.preventDefault();
+        const value = (els.newTask.value || '').trim();
+        if (value.length === 0) {
+          shake(els.newTask);
+          return;
+        }
+        const newTask = {
+          id: cryptoRandomId(),
+          text: value,
+          completed: false,
+          createdAt: Date.now()
+        };
+        tasks.unshift(newTask);
+        els.newTask.value = '';
+        saveTasks();
+        render();
+      }
+
+      function onClearCompleted() {
+        const before = tasks.length;
+        tasks = tasks.filter(t => !t.completed);
+        if (tasks.length !== before) {
+          saveTasks();
+          render();
+        }
+      }
+
+      function onFilterClick(event) {
+        const chip = event.currentTarget;
+        const next = chip.getAttribute('data-filter');
+        if (next === currentFilter) return;
+        currentFilter = /** @type any */(next);
+        els.filterChips.forEach(c => {
+          const active = c.getAttribute('data-filter') === currentFilter;
+          c.classList.toggle('active', active);
+          c.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        render();
+      }
+
+      function render() {
+        const filtered = tasks.filter(t => {
+          if (currentFilter === 'active') return !t.completed;
+          if (currentFilter === 'completed') return t.completed;
+          return true;
+        });
+
+        els.taskList.innerHTML = '';
+
+        if (filtered.length === 0) {
+          const empty = document.createElement('li');
+          empty.className = 'empty';
+          empty.textContent =
+            tasks.length === 0
+              ? 'Задач пока нет. Добавьте первую!'
+              : 'Нет задач по текущему фильтру.';
+          els.taskList.appendChild(empty);
+        } else {
+          for (const task of filtered) {
+            els.taskList.appendChild(renderItem(task));
+          }
+        }
+
+        const total = tasks.length;
+        const activeCount = tasks.filter(t => !t.completed).length;
+        const completedCount = total - activeCount;
+        els.stats.textContent = `${total} задач • активных: ${activeCount} • выполненных: ${completedCount}`;
+      }
+
+      function renderItem(task) {
+        const li = document.createElement('li');
+        li.className = 'item';
+        li.setAttribute('data-id', task.id);
+
+        // Checkbox
+        const box = document.createElement('button');
+        box.className = 'checkbox';
+        box.setAttribute('aria-label', task.completed ? 'Снять отметку о выполнении' : 'Отметить как выполнено');
+        box.setAttribute('data-checked', String(task.completed));
+        box.innerHTML = `
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        `;
+        box.addEventListener('click', () => toggleComplete(task.id));
+
+        // Content
+        const content = document.createElement('div');
+        content.className = 'content';
+
+        const text = document.createElement('div');
+        text.className = 'text' + (task.completed ? ' completed' : '');
+        text.textContent = task.text;
+        text.title = 'Двойной клик — редактировать';
+        text.addEventListener('dblclick', () => startEdit(task.id, text));
+
+        const meta = document.createElement('div');
+        meta.className = 'meta';
+        meta.textContent = formatDate(task.createdAt);
+
+        content.appendChild(text);
+        content.appendChild(meta);
+
+        // Actions
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+
+        const editBtn = document.createElement('button');
+        editBtn.className = 'icon-btn';
+        editBtn.type = 'button';
+        editBtn.title = 'Редактировать';
+        editBtn.innerHTML = '✏️';
+        editBtn.addEventListener('click', () => startEdit(task.id, text));
+
+        const delBtn = document.createElement('button');
+        delBtn.className = 'icon-btn danger';
+        delBtn.type = 'button';
+        delBtn.title = 'Удалить';
+        delBtn.innerHTML = '🗑️';
+        delBtn.addEventListener('click', () => removeTask(task.id));
+
+        actions.appendChild(editBtn);
+        actions.appendChild(delBtn);
+
+        li.appendChild(box);
+        li.appendChild(content);
+        li.appendChild(actions);
+
+        return li;
+      }
+
+      function toggleComplete(taskId) {
+        const idx = tasks.findIndex(t => t.id === taskId);
+        if (idx === -1) return;
+        tasks[idx] = { ...tasks[idx], completed: !tasks[idx].completed };
+        saveTasks();
+        render();
+      }
+
+      function removeTask(taskId) {
+        const before = tasks.length;
+        tasks = tasks.filter(t => t.id !== taskId);
+        if (tasks.length !== before) {
+          saveTasks();
+          render();
+        }
+      }
+
+      function startEdit(taskId, textEl) {
+        const task = tasks.find(t => t.id === taskId);
+        if (!task) return;
+
+        const parent = textEl.parentElement;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.value = task.text;
+        input.className = 'edit-input';
+        input.setAttribute('aria-label', 'Редактировать текст задачи');
+
+        const finish = (commit) => {
+          if (commit) {
+            const newValue = input.value.trim();
+            if (newValue.length > 0 && newValue !== task.text) {
+              task.text = newValue;
+              saveTasks();
+            }
+          }
+          render();
+        };
+
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') finish(true);
+          else if (e.key === 'Escape') finish(false);
+        });
+        input.addEventListener('blur', () => finish(true));
+
+        textEl.replaceWith(input);
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+
+      function formatDate(ts) {
+        try {
+          const date = new Date(ts);
+          return new Intl.DateTimeFormat('ru', {
+            dateStyle: 'medium', timeStyle: 'short'
+          }).format(date);
+        } catch (_) {
+          return '';
+        }
+      }
+
+      function cryptoRandomId() {
+        if (window.crypto && crypto.getRandomValues) {
+          const buf = new Uint8Array(16);
+          crypto.getRandomValues(buf);
+          return Array.from(buf).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+        return 'id-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      }
+
+      function shake(inputEl) {
+        const orig = inputEl.style.transform;
+        let i = 0;
+        const timer = setInterval(() => {
+          inputEl.style.transform = `translateX(${(i % 2 === 0 ? -1 : 1) * 6}px)`;
+          if (++i > 5) {
+            clearInterval(timer);
+            inputEl.style.transform = orig;
+          }
+        }, 40);
+      }
+    })();
+  </script>
+</body>
+</html>
